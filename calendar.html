@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#1a73e8">
+<title>ปฏิทินของฉัน</title>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{
+  --bg:#f4f7fb;
+  --card:#ffffff;
+  --border:#dde5ee;
+  --t1:#0e1620;
+  --t2:#3d4a58;
+  --t3:#748092;
+  --accent:#1a73e8;
+  --accent-dk:#0b57d0;
+  --accent-bg:#e8f0fe;
+  --danger:#d93025;
+  --success:#188038;
+  --safe-top: env(safe-area-inset-top, 20px);
+  --safe-bot: env(safe-area-inset-bottom, 20px);
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; background:var(--bg); color:var(--t1);
+  font-family:-apple-system,BlinkMacSystemFont,'Sarabun','Segoe UI',sans-serif;
+  -webkit-font-smoothing:antialiased; font-size:19px; }
+#app { max-width:520px; margin:0 auto; min-height:100%; display:flex; flex-direction:column; }
+
+/* ── Header ── */
+header { padding:calc(var(--safe-top) + 14px) 18px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.h-title { font-size:26px; font-weight:800; }
+.h-btns { display:flex; gap:10px; }
+.icon-btn { width:48px; height:48px; border-radius:50%; border:1px solid var(--border); background:var(--card); font-size:22px; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+.icon-btn:active { background:var(--accent-bg); }
+
+main { flex:1; padding:0 16px calc(var(--safe-bot) + 110px); }
+
+/* ── Sign-in screen ── */
+.signin-wrap { text-align:center; padding:40px 14px; }
+.signin-emoji { font-size:64px; margin-bottom:18px; }
+.signin-title { font-size:26px; font-weight:800; margin-bottom:12px; }
+.signin-sub { font-size:19px; color:var(--t2); line-height:1.7; margin-bottom:28px; }
+.g-btn { display:flex; align-items:center; justify-content:center; gap:12px; width:100%; padding:18px; border-radius:16px; border:2px solid var(--border); background:var(--card); font-size:20px; font-weight:700; color:var(--t1); cursor:pointer; }
+.g-btn:active { background:var(--accent-bg); }
+.g-btn svg { width:26px; height:26px; flex-shrink:0; }
+.need-setup { margin-top:20px; font-size:17px; color:var(--accent); font-weight:700; cursor:pointer; text-decoration:underline; }
+
+/* ── Calendar nav ── */
+.cal-nav { display:flex; align-items:center; justify-content:space-between; padding:10px 4px 16px; }
+.cal-nav-title { font-size:24px; font-weight:800; }
+.cal-nav-btns { display:flex; gap:8px; align-items:center; }
+.nav-arrow { width:46px; height:46px; border-radius:50%; border:1px solid var(--border); background:var(--card); font-size:22px; font-weight:800; display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--t1); }
+.today-btn { padding:10px 16px; border-radius:14px; border:1px solid var(--accent); background:var(--accent-bg); color:var(--accent-dk); font-weight:700; font-size:16px; cursor:pointer; }
+
+/* ── Month grid ── */
+.wk-row { display:grid; grid-template-columns:repeat(7,1fr); margin-bottom:6px; }
+.wk-lbl { text-align:center; font-size:14px; font-weight:700; color:var(--t3); padding:4px 0; }
+.day-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; }
+.day-cell { position:relative; aspect-ratio:1/1; border-radius:14px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:19px; font-weight:700; cursor:pointer; background:var(--card); border:1px solid transparent; color:var(--t1); }
+.day-cell.blank { visibility:hidden; cursor:default; }
+.day-cell.today { border:2px solid var(--accent); color:var(--accent-dk); }
+.day-cell.selected { background:var(--accent); color:#fff; }
+.day-dot { width:7px; height:7px; border-radius:50%; background:var(--accent); margin-top:3px; }
+.day-cell.selected .day-dot { background:#fff; }
+
+/* ── Agenda ── */
+.agenda { margin-top:26px; }
+.agenda-title { font-size:22px; font-weight:800; margin-bottom:14px; }
+.event-item { display:flex; gap:14px; background:var(--card); border:1px solid var(--border); border-radius:18px; padding:16px 18px; margin-bottom:12px; cursor:pointer; align-items:flex-start; }
+.event-item:active { background:var(--accent-bg); }
+.event-time { flex-shrink:0; font-size:18px; font-weight:700; color:var(--accent-dk); min-width:78px; line-height:1.4; }
+.event-body { flex:1; min-width:0; }
+.event-title { font-size:21px; font-weight:700; line-height:1.4; word-break:break-word; }
+.event-loc { font-size:16px; color:var(--t2); margin-top:4px; }
+.empty-day { text-align:center; padding:36px 16px; color:var(--t3); }
+.empty-day .ee { font-size:46px; margin-bottom:10px; }
+.empty-day p { font-size:18px; }
+
+/* ── FAB ── */
+.fab { position:fixed; right:22px; bottom:calc(var(--safe-bot) + 24px); width:64px; height:64px; border-radius:50%; background:var(--accent); color:#fff; font-size:32px; font-weight:400; border:none; box-shadow:0 8px 24px rgba(26,115,232,.45); display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:20; }
+.fab:active { background:var(--accent-dk); }
+
+/* ── Modal ── */
+.modal-bg { display:none; position:fixed; inset:0; background:rgba(10,15,22,.5); z-index:50; align-items:flex-end; }
+.modal-bg.open { display:flex; }
+.modal-sheet { background:var(--card); width:100%; max-height:92vh; overflow-y:auto; border-radius:24px 24px 0 0; padding:22px 20px calc(var(--safe-bot) + 22px); }
+.modal-title { font-size:23px; font-weight:800; margin-bottom:20px; }
+.field-lbl { font-size:16px; font-weight:700; color:var(--t2); margin:16px 0 8px; }
+.field-lbl:first-of-type { margin-top:0; }
+input[type=text], input[type=date], input[type=time], input[type=url], textarea {
+  width:100%; padding:16px; font-size:19px; border:2px solid var(--border); border-radius:14px; background:var(--bg); color:var(--t1); font-family:inherit;
+}
+textarea { resize:vertical; min-height:80px; }
+.row2 { display:flex; gap:10px; }
+.row2 > div { flex:1; }
+.toggle-row { display:flex; align-items:center; justify-content:space-between; padding:14px 0; }
+.toggle-row span { font-size:19px; font-weight:700; }
+.switch { position:relative; width:52px; height:30px; }
+.switch input { opacity:0; width:0; height:0; }
+.slider { position:absolute; inset:0; background:#c8d0da; border-radius:30px; cursor:pointer; transition:.2s; }
+.slider::before { content:''; position:absolute; width:24px; height:24px; left:3px; top:3px; background:#fff; border-radius:50%; transition:.2s; }
+input:checked + .slider { background:var(--accent); }
+input:checked + .slider::before { transform:translateX(22px); }
+.modal-actions { display:flex; gap:10px; margin-top:24px; }
+.btn { flex:1; padding:18px; border-radius:16px; font-size:19px; font-weight:700; border:none; cursor:pointer; font-family:inherit; }
+.btn:active { opacity:.85; }
+.btn-primary { background:var(--accent); color:#fff; }
+.btn-secondary { background:var(--bg); border:2px solid var(--border); color:var(--t1); }
+.btn-danger { background:#fdecea; color:var(--danger); border:2px solid #f6c6c1; }
+
+/* ── Settings ── */
+.settings-help { font-size:16px; color:var(--t2); line-height:1.8; background:var(--accent-bg); border-radius:14px; padding:16px; margin:14px 0; }
+.settings-help ol { padding-left:20px; margin-top:8px; }
+.settings-help code { background:#fff; padding:2px 6px; border-radius:6px; font-size:15px; word-break:break-all; }
+.origin-box { background:#fff; border:1px dashed var(--accent); border-radius:12px; padding:12px 14px; font-size:15px; word-break:break-all; margin:10px 0; user-select:all; }
+
+/* ── Toast ── */
+#toast { position:fixed; left:50%; bottom:110px; transform:translateX(-50%); background:#1a1f27; color:#fff; padding:14px 22px; border-radius:14px; font-size:17px; font-weight:600; z-index:80; opacity:0; pointer-events:none; transition:opacity .25s; max-width:88vw; text-align:center; }
+#toast.show { opacity:1; }
+
+.spinner { display:inline-block; width:22px; height:22px; border:3px solid rgba(255,255,255,.4); border-top-color:#fff; border-radius:50%; animation:spin .7s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header>
+    <div class="h-title">📅 ปฏิทินของฉัน</div>
+    <div class="h-btns">
+      <button class="icon-btn" onclick="openSettings()" aria-label="ตั้งค่า">⚙️</button>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- Sign-in screen -->
+    <div id="signinScreen" class="signin-wrap" style="display:none">
+      <div class="signin-emoji">🗓️</div>
+      <div class="signin-title">เชื่อมต่อ Google Calendar</div>
+      <div class="signin-sub">เข้าสู่ระบบด้วยบัญชี Google เพื่อดูและจัดการนัดหมายของคุณ ตัวหนังสือใหญ่ อ่านง่าย ใช้งานสะดวก</div>
+      <button class="g-btn" onclick="signIn()">
+        <svg viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.9 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6 29.6 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.7-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.6 15.9 18.9 13 24 13c3.1 0 5.8 1.1 8 3l5.7-5.7C34.5 6 29.6 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.5 0 10.4-1.9 14.1-5.1l-6.5-5.5C29.5 35.4 26.9 36 24 36c-5.3 0-9.7-3.1-11.3-7.5l-6.5 5C9.6 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.3 5.7l6.5 5.5C40.9 36 44 30.7 44 24c0-1.3-.1-2.7-.4-3.5z"/></svg>
+        เข้าสู่ระบบด้วย Google
+      </button>
+      <div class="need-setup" onclick="openSettings()">ยังไม่ได้ตั้งค่า Client ID? กดที่นี่</div>
+    </div>
+
+    <!-- Main calendar screen -->
+    <div id="mainScreen" style="display:none">
+      <div class="cal-nav">
+        <div class="cal-nav-btns">
+          <button class="nav-arrow" onclick="changeMonth(-1)">‹</button>
+        </div>
+        <div class="cal-nav-title" id="monthTitle">-</div>
+        <div class="cal-nav-btns">
+          <button class="nav-arrow" onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <button class="today-btn" style="width:100%;margin-bottom:14px" onclick="goToday()">วันนี้</button>
+
+      <div class="wk-row" id="wkRow"></div>
+      <div class="day-grid" id="dayGrid"></div>
+
+      <div class="agenda">
+        <div class="agenda-title" id="agendaTitle">-</div>
+        <div id="agendaList"></div>
+      </div>
+    </div>
+
+  </main>
+
+  <button class="fab" id="fabBtn" style="display:none" onclick="openEventModal()" aria-label="เพิ่มนัดหมาย">+</button>
+
+  <!-- Event modal -->
+  <div class="modal-bg" id="eventModalBg" onclick="closeEventModal(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-title" id="eventModalTitle">เพิ่มนัดหมาย</div>
+      <div class="field-lbl">หัวข้อ</div>
+      <input type="text" id="evTitle" placeholder="เช่น หาหมอ, นัดเพื่อน">
+
+      <div class="toggle-row">
+        <span>ทั้งวัน</span>
+        <label class="switch"><input type="checkbox" id="evAllDay" onchange="toggleAllDay()"><span class="slider"></span></label>
+      </div>
+
+      <div class="field-lbl">วันที่</div>
+      <input type="date" id="evDate">
+
+      <div id="timeFields">
+        <div class="row2">
+          <div>
+            <div class="field-lbl">เวลาเริ่ม</div>
+            <input type="time" id="evStart" value="09:00">
+          </div>
+          <div>
+            <div class="field-lbl">เวลาสิ้นสุด</div>
+            <input type="time" id="evEnd" value="10:00">
+          </div>
+        </div>
+      </div>
+
+      <div class="field-lbl">สถานที่ (ถ้ามี)</div>
+      <input type="text" id="evLocation" placeholder="สถานที่">
+
+      <div class="field-lbl">รายละเอียด (ถ้ามี)</div>
+      <textarea id="evDesc" placeholder="รายละเอียดเพิ่มเติม"></textarea>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeEventModal()">ยกเลิก</button>
+        <button class="btn btn-primary" id="evSaveBtn" onclick="saveEvent()">บันทึก</button>
+      </div>
+      <div class="modal-actions" id="deleteRow" style="display:none">
+        <button class="btn btn-danger" onclick="deleteEventConfirm()">ลบนัดหมายนี้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings modal -->
+  <div class="modal-bg" id="settingsModalBg" onclick="closeSettings(event)">
+    <div class="modal-sheet" onclick="event.stopPropagation()">
+      <div class="modal-title">⚙️ ตั้งค่า</div>
+
+      <div id="signedInBox" style="display:none">
+        <div class="field-lbl">เข้าสู่ระบบแล้ว</div>
+        <button class="btn btn-secondary" style="margin-top:4px" onclick="signOut()">ออกจากระบบ</button>
+      </div>
+
+      <div class="field-lbl">Google OAuth Client ID</div>
+      <input type="text" id="clientIdInput" placeholder="xxxxxxxx.apps.googleusercontent.com">
+
+      <div class="settings-help">
+        แอปนี้ทำงานบนเครื่อง/เบราว์เซอร์ของคุณเอง ต้องสร้าง <b>Google OAuth Client ID</b> ของตัวเองก่อนใช้งานครั้งแรก (ทำครั้งเดียว):
+        <ol>
+          <li>ไปที่ <b>console.cloud.google.com/apis/credentials</b></li>
+          <li>สร้างโปรเจกต์ใหม่ (หรือใช้โปรเจกต์เดิม)</li>
+          <li>เปิดใช้งาน <b>Google Calendar API</b></li>
+          <li>ไปที่ Credentials → Create Credentials → <b>OAuth client ID</b> → เลือก <b>Web application</b></li>
+          <li>ในช่อง <b>Authorized JavaScript origins</b> ให้ใส่ที่อยู่นี้ (กดค้างเพื่อคัดลอก):</li>
+        </ol>
+        <div class="origin-box" id="originBox"></div>
+        <ol start="6">
+          <li>คัดลอก Client ID ที่ได้มาใส่ในช่องด้านบน แล้วกด "บันทึก"</li>
+        </ol>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" onclick="closeSettings()">ปิด</button>
+        <button class="btn btn-primary" onclick="saveSettings()">บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+</div>
+
+<script>
+/* ============ State ============ */
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const LS_CLIENT_ID = 'gcal_client_id';
+const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const THAI_WD = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+
+let tokenClient = null;
+let accessToken = null;
+let tokenExpiry = 0;
+
+const today = new Date();
+let viewYear = today.getFullYear();
+let viewMonth = today.getMonth();
+let selectedDate = fmtDate(today);
+let eventsByDate = {};   // 'YYYY-MM-DD' -> [event,...]
+let editingEventId = null;
+
+/* ============ Helpers ============ */
+function fmtDate(d){
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function pad(n){ return String(n).padStart(2,'0'); }
+function toRFC3339(d){
+  const off = -d.getTimezoneOffset();
+  const sign = off>=0?'+':'-';
+  const oh = pad(Math.floor(Math.abs(off)/60));
+  const om = pad(Math.abs(off)%60);
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00${sign}${oh}:${om}`;
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._tm);
+  showToast._tm = setTimeout(()=>t.classList.remove('show'), 2400);
+}
+
+/* ============ Init ============ */
+window.addEventListener('load', init);
+function init(){
+  document.getElementById('originBox').textContent = location.origin;
+  const savedClientId = localStorage.getItem(LS_CLIENT_ID) || '';
+  document.getElementById('clientIdInput').value = savedClientId;
+  if (!savedClientId) {
+    document.getElementById('signinScreen').style.display = 'block';
+    return;
+  }
+  setupTokenClient(savedClientId);
+  document.getElementById('signinScreen').style.display = 'block';
+}
+function setupTokenClient(clientId){
+  if (typeof google === 'undefined' || !google.accounts) {
+    setTimeout(()=>setupTokenClient(clientId), 300);
+    return;
+  }
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: clientId,
+    scope: SCOPE,
+    callback: onTokenResponse
+  });
+}
+
+/* ============ Auth ============ */
+function signIn(){
+  const clientId = localStorage.getItem(LS_CLIENT_ID);
+  if (!clientId) { openSettings(); return; }
+  if (!tokenClient) setupTokenClient(clientId);
+  tokenClient.requestAccessToken({ prompt: 'consent' });
+}
+function onTokenResponse(resp){
+  if (resp.error) {
+    showToast('เข้าสู่ระบบไม่สำเร็จ: ' + resp.error);
+    return;
+  }
+  accessToken = resp.access_token;
+  tokenExpiry = Date.now() + (resp.expires_in*1000) - 60000;
+  document.getElementById('signinScreen').style.display = 'none';
+  document.getElementById('mainScreen').style.display = 'block';
+  document.getElementById('fabBtn').style.display = 'flex';
+  document.getElementById('signedInBox').style.display = 'block';
+  renderMonth();
+}
+function ensureToken(cb){
+  if (accessToken && Date.now() < tokenExpiry) { cb(); return; }
+  if (!tokenClient) { showToast('กรุณาตั้งค่า Client ID ก่อน'); openSettings(); return; }
+  tokenClient.callback = (resp) => {
+    onTokenResponse(resp);
+    if (!resp.error) cb();
+  };
+  tokenClient.requestAccessToken({ prompt: '' });
+}
+function signOut(){
+  if (accessToken) {
+    google.accounts.oauth2.revoke(accessToken, () => {});
+  }
+  accessToken = null;
+  tokenExpiry = 0;
+  document.getElementById('mainScreen').style.display = 'none';
+  document.getElementById('fabBtn').style.display = 'none';
+  document.getElementById('signinScreen').style.display = 'block';
+  document.getElementById('signedInBox').style.display = 'none';
+  closeSettings();
+  showToast('ออกจากระบบแล้ว');
+}
+
+/* ============ Settings ============ */
+function openSettings(){ document.getElementById('settingsModalBg').classList.add('open'); }
+function closeSettings(e){
+  if (e && e.target !== document.getElementById('settingsModalBg')) return;
+  document.getElementById('settingsModalBg').classList.remove('open');
+}
+function saveSettings(){
+  const val = document.getElementById('clientIdInput').value.trim();
+  if (!val) { showToast('กรุณาใส่ Client ID'); return; }
+  localStorage.setItem(LS_CLIENT_ID, val);
+  setupTokenClient(val);
+  closeSettings();
+  showToast('บันทึกแล้ว กดเข้าสู่ระบบด้วย Google ได้เลย');
+}
+
+/* ============ Month rendering ============ */
+function changeMonth(delta){
+  viewMonth += delta;
+  if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+  if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+  renderMonth();
+}
+function goToday(){
+  viewYear = today.getFullYear();
+  viewMonth = today.getMonth();
+  selectedDate = fmtDate(today);
+  renderMonth();
+}
+function renderMonth(){
+  document.getElementById('monthTitle').textContent = `${THAI_MONTHS[viewMonth]} ${viewYear+543}`;
+  const wkRow = document.getElementById('wkRow');
+  wkRow.innerHTML = THAI_WD.map(w=>`<div class="wk-lbl">${w}</div>`).join('');
+
+  const firstDay = new Date(viewYear, viewMonth, 1);
+  const startOffset = firstDay.getDay();
+  const daysInMonth = new Date(viewYear, viewMonth+1, 0).getDate();
+
+  const grid = document.getElementById('dayGrid');
+  let html = '';
+  for (let i=0; i<startOffset; i++) html += `<div class="day-cell blank"></div>`;
+  for (let d=1; d<=daysInMonth; d++) {
+    const dateObj = new Date(viewYear, viewMonth, d);
+    const key = fmtDate(dateObj);
+    const isToday = key === fmtDate(today);
+    const isSel = key === selectedDate;
+    html += `<div class="day-cell ${isToday?'today':''} ${isSel?'selected':''}" onclick="selectDate('${key}')">
+      <span>${d}</span>
+      <span class="day-dot" style="visibility:${eventsByDate[key]&&eventsByDate[key].length?'visible':'hidden'}"></span>
+    </div>`;
+  }
+  grid.innerHTML = html;
+
+  ensureToken(() => fetchMonthEvents(viewYear, viewMonth));
+  renderAgenda();
+}
+function selectDate(key){
+  selectedDate = key;
+  renderMonth();
+}
+
+/* ============ Fetch events ============ */
+function fetchMonthEvents(year, month){
+  const timeMin = toRFC3339(new Date(year, month, 1, 0, 0, 0));
+  const timeMax = toRFC3339(new Date(year, month+1, 1, 0, 0, 0));
+  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&maxResults=250`;
+  fetch(url, { headers:{ Authorization:`Bearer ${accessToken}` } })
+    .then(r => r.json())
+    .then(data => {
+      if (data.error) { showToast('โหลดนัดหมายไม่สำเร็จ'); return; }
+      eventsByDate = {};
+      (data.items||[]).forEach(ev => {
+        const key = (ev.start.dateTime || ev.start.date).slice(0,10);
+        if (!eventsByDate[key]) eventsByDate[key] = [];
+        eventsByDate[key].push(ev);
+      });
+      markDots();
+      renderAgenda();
+    })
+    .catch(()=> showToast('เชื่อมต่ออินเทอร์เน็ตไม่ได้'));
+}
+function markDots(){
+  document.querySelectorAll('.day-cell').forEach(cell=>{
+    const onclickAttr = cell.getAttribute('onclick');
+    if (!onclickAttr) return;
+    const key = onclickAttr.match(/'([^']+)'/)[1];
+    const dot = cell.querySelector('.day-dot');
+    if (dot) dot.style.visibility = (eventsByDate[key]&&eventsByDate[key].length) ? 'visible':'hidden';
+  });
+}
+
+/* ============ Agenda ============ */
+function renderAgenda(){
+  const d = new Date(selectedDate+'T00:00:00');
+  document.getElementById('agendaTitle').textContent = `${d.getDate()} ${THAI_MONTHS[d.getMonth()]} ${d.getFullYear()+543}`;
+  const list = eventsByDate[selectedDate] || [];
+  const box = document.getElementById('agendaList');
+  if (!list.length) {
+    box.innerHTML = `<div class="empty-day"><div class="ee">🌤️</div><p>ไม่มีนัดหมายในวันนี้</p></div>`;
+    return;
+  }
+  box.innerHTML = list.map(ev => {
+    let time;
+    if (ev.start.date) {
+      time = 'ทั้งวัน';
+    } else {
+      const s = new Date(ev.start.dateTime);
+      const e = new Date(ev.end.dateTime);
+      time = `${pad(s.getHours())}:${pad(s.getMinutes())}<br>${pad(e.getHours())}:${pad(e.getMinutes())}`;
+    }
+    const title = (ev.summary || '(ไม่มีหัวข้อ)').replace(/</g,'&lt;');
+    const loc = ev.location ? `<div class="event-loc">📍 ${ev.location.replace(/</g,'&lt;')}</div>` : '';
+    return `<div class="event-item" onclick="openEventModal('${ev.id}')">
+      <div class="event-time">${time}</div>
+      <div class="event-body"><div class="event-title">${title}</div>${loc}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ============ Event modal ============ */
+function toggleAllDay(){
+  document.getElementById('timeFields').style.display = document.getElementById('evAllDay').checked ? 'none' : 'block';
+}
+function openEventModal(eventId){
+  editingEventId = eventId || null;
+  document.getElementById('evTitle').value = '';
+  document.getElementById('evLocation').value = '';
+  document.getElementById('evDesc').value = '';
+  document.getElementById('evAllDay').checked = false;
+  document.getElementById('evDate').value = selectedDate;
+  document.getElementById('evStart').value = '09:00';
+  document.getElementById('evEnd').value = '10:00';
+  document.getElementById('deleteRow').style.display = 'none';
+  toggleAllDay();
+
+  if (eventId) {
+    const ev = (eventsByDate[selectedDate]||[]).find(x=>x.id===eventId);
+    if (ev) {
+      document.getElementById('eventModalTitle').textContent = 'แก้ไขนัดหมาย';
+      document.getElementById('evTitle').value = ev.summary || '';
+      document.getElementById('evLocation').value = ev.location || '';
+      document.getElementById('evDesc').value = ev.description || '';
+      if (ev.start.date) {
+        document.getElementById('evAllDay').checked = true;
+        document.getElementById('evDate').value = ev.start.date;
+      } else {
+        const s = new Date(ev.start.dateTime);
+        const e = new Date(ev.end.dateTime);
+        document.getElementById('evDate').value = fmtDate(s);
+        document.getElementById('evStart').value = `${pad(s.getHours())}:${pad(s.getMinutes())}`;
+        document.getElementById('evEnd').value = `${pad(e.getHours())}:${pad(e.getMinutes())}`;
+      }
+      toggleAllDay();
+      document.getElementById('deleteRow').style.display = 'flex';
+    }
+  } else {
+    document.getElementById('eventModalTitle').textContent = 'เพิ่มนัดหมาย';
+  }
+  document.getElementById('eventModalBg').classList.add('open');
+}
+function closeEventModal(e){
+  if (e && e.target !== document.getElementById('eventModalBg')) return;
+  document.getElementById('eventModalBg').classList.remove('open');
+}
+function saveEvent(){
+  const title = document.getElementById('evTitle').value.trim();
+  if (!title) { showToast('กรุณาใส่หัวข้อ'); return; }
+  const dateVal = document.getElementById('evDate').value;
+  if (!dateVal) { showToast('กรุณาเลือกวันที่'); return; }
+  const allDay = document.getElementById('evAllDay').checked;
+
+  const body = {
+    summary: title,
+    location: document.getElementById('evLocation').value.trim(),
+    description: document.getElementById('evDesc').value.trim()
+  };
+
+  if (allDay) {
+    const next = new Date(dateVal+'T00:00:00');
+    next.setDate(next.getDate()+1);
+    body.start = { date: dateVal };
+    body.end = { date: fmtDate(next) };
+  } else {
+    const [sh,sm] = document.getElementById('evStart').value.split(':').map(Number);
+    const [eh,em] = document.getElementById('evEnd').value.split(':').map(Number);
+    const startD = new Date(dateVal+'T00:00:00'); startD.setHours(sh,sm,0,0);
+    const endD = new Date(dateVal+'T00:00:00'); endD.setHours(eh,em,0,0);
+    if (endD <= startD) endD.setDate(endD.getDate()+1);
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    body.start = { dateTime: toRFC3339(startD), timeZone: tz };
+    body.end = { dateTime: toRFC3339(endD), timeZone: tz };
+  }
+
+  const btn = document.getElementById('evSaveBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>';
+
+  ensureToken(() => {
+    const isEdit = !!editingEventId;
+    const url = isEdit
+      ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${editingEventId}`
+      : `https://www.googleapis.com/calendar/v3/calendars/primary/events`;
+    fetch(url, {
+      method: isEdit ? 'PATCH' : 'POST',
+      headers: { Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
+      body: JSON.stringify(body)
+    })
+    .then(r=>r.json())
+    .then(data => {
+      btn.disabled = false;
+      btn.textContent = 'บันทึก';
+      if (data.error) { showToast('บันทึกไม่สำเร็จ'); return; }
+      closeEventModal();
+      showToast(isEdit ? 'แก้ไขนัดหมายแล้ว' : 'เพิ่มนัดหมายแล้ว');
+      selectedDate = dateVal;
+      fetchMonthEvents(viewYear, viewMonth);
+      renderMonth();
+    })
+    .catch(()=>{ btn.disabled=false; btn.textContent='บันทึก'; showToast('เชื่อมต่ออินเทอร์เน็ตไม่ได้'); });
+  });
+}
+function deleteEventConfirm(){
+  if (!editingEventId) return;
+  if (!confirm('ต้องการลบนัดหมายนี้หรือไม่?')) return;
+  ensureToken(() => {
+    fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${editingEventId}`, {
+      method:'DELETE',
+      headers:{ Authorization:`Bearer ${accessToken}` }
+    })
+    .then(()=>{
+      closeEventModal();
+      showToast('ลบนัดหมายแล้ว');
+      fetchMonthEvents(viewYear, viewMonth);
+      renderMonth();
+    })
+    .catch(()=> showToast('ลบไม่สำเร็จ'));
+  });
+}
+</script>
+</body>
+</html>
