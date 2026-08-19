@@ -91,10 +91,11 @@ main { flex:1; padding:0 16px calc(var(--safe-bot) + 110px); }
 .modal-title { font-size:23px; font-weight:800; margin-bottom:20px; }
 .field-lbl { font-size:16px; font-weight:700; color:var(--t2); margin:16px 0 8px; }
 .field-lbl:first-of-type { margin-top:0; }
-input[type=text], input[type=date], input[type=time], input[type=url], textarea {
+input[type=text], input[type=date], input[type=time], input[type=url], textarea, select {
   width:100%; padding:16px; font-size:19px; border:2px solid var(--border); border-radius:14px; background:var(--bg); color:var(--t1); font-family:inherit;
 }
 textarea { resize:vertical; min-height:80px; }
+select:disabled { opacity:.6; }
 .row2 { display:flex; gap:10px; }
 .row2 > div { flex:1; }
 .toggle-row { display:flex; align-items:center; justify-content:space-between; padding:14px 0; }
@@ -183,6 +184,9 @@ input:checked + .slider::before { transform:translateX(22px); }
       <div class="field-lbl">หัวข้อ</div>
       <input type="text" id="evTitle" placeholder="เช่น หาหมอ, นัดเพื่อน">
 
+      <div class="field-lbl">ปฏิทิน</div>
+      <select id="evCalendar"></select>
+
       <div class="toggle-row">
         <span>ทั้งวัน</span>
         <label class="switch"><input type="checkbox" id="evAllDay" onchange="toggleAllDay()"><span class="slider"></span></label>
@@ -260,7 +264,7 @@ input:checked + .slider::before { transform:translateX(22px); }
 
 <script>
 /* ============ State ============ */
-const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
+const SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly';
 const LS_CLIENT_ID = 'gcal_client_id';
 const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const THAI_WD = ['อา','จ','อ','พ','พฤ','ศ','ส'];
@@ -275,6 +279,9 @@ let viewMonth = today.getMonth();
 let selectedDate = fmtDate(today);
 let eventsByDate = {};   // 'YYYY-MM-DD' -> [event,...]
 let editingEventId = null;
+let editingCalendarId = null;
+let calendarList = [];   // [{id, summary, primary, accessRole}, ...]
+let primaryCalendarId = 'primary';
 
 /* ============ Helpers ============ */
 function fmtDate(d){
@@ -356,6 +363,8 @@ function signOut(){
   }
   accessToken = null;
   tokenExpiry = 0;
+  calendarList = [];
+  eventsByDate = {};
   document.getElementById('mainScreen').style.display = 'none';
   document.getElementById('fabBtn').style.display = 'none';
   document.getElementById('signinScreen').style.display = 'block';
@@ -424,21 +433,53 @@ function selectDate(key){
   renderMonth();
 }
 
-/* ============ Fetch events ============ */
-function fetchMonthEvents(year, month){
-  const timeMin = toRFC3339(new Date(year, month, 1, 0, 0, 0));
-  const timeMax = toRFC3339(new Date(year, month+1, 1, 0, 0, 0));
-  const url = `https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&maxResults=250`;
-  fetch(url, { headers:{ Authorization:`Bearer ${accessToken}` } })
+/* ============ Fetch calendars & events ============ */
+function fetchCalendarList(cb){
+  fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&maxResults=250', {
+    headers:{ Authorization:`Bearer ${accessToken}` }
+  })
     .then(r => r.json())
     .then(data => {
-      if (data.error) { showToast('โหลดนัดหมายไม่สำเร็จ'); return; }
+      if (data.error) { showToast('โหลดรายชื่อปฏิทินไม่สำเร็จ'); return; }
+      calendarList = (data.items||[]).filter(c => !c.deleted);
+      const primaryCal = calendarList.find(c => c.primary);
+      primaryCalendarId = primaryCal ? primaryCal.id : 'primary';
+      populateCalendarSelect();
+      cb();
+    })
+    .catch(()=> showToast('เชื่อมต่ออินเทอร์เน็ตไม่ได้'));
+}
+function populateCalendarSelect(){
+  const sel = document.getElementById('evCalendar');
+  const writable = calendarList.filter(c => c.accessRole === 'owner' || c.accessRole === 'writer');
+  sel.innerHTML = writable.map(c =>
+    `<option value="${c.id.replace(/"/g,'&quot;')}" ${c.id===primaryCalendarId?'selected':''}>${(c.summary||c.id).replace(/</g,'&lt;')}</option>`
+  ).join('');
+}
+function fetchMonthEvents(year, month){
+  if (!calendarList.length) { fetchCalendarList(() => fetchMonthEvents(year, month)); return; }
+  const timeMin = toRFC3339(new Date(year, month, 1, 0, 0, 0));
+  const timeMax = toRFC3339(new Date(year, month+1, 1, 0, 0, 0));
+  const requests = calendarList.map(cal => {
+    const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal.id)}/events?singleEvents=true&orderBy=startTime&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}&maxResults=250`;
+    return fetch(url, { headers:{ Authorization:`Bearer ${accessToken}` } })
+      .then(r => r.json())
+      .then(data => (data.items||[]).map(ev => Object.assign(ev, { _calId: cal.id, _calName: cal.summary || cal.id })))
+      .catch(() => []);
+  });
+  Promise.all(requests)
+    .then(results => {
       eventsByDate = {};
-      (data.items||[]).forEach(ev => {
+      results.flat().forEach(ev => {
+        if (!ev.start) return;
         const key = (ev.start.dateTime || ev.start.date).slice(0,10);
         if (!eventsByDate[key]) eventsByDate[key] = [];
         eventsByDate[key].push(ev);
       });
+      Object.values(eventsByDate).forEach(list => list.sort((a,b) => {
+        const at = a.start.dateTime || a.start.date, bt = b.start.dateTime || b.start.date;
+        return at < bt ? -1 : at > bt ? 1 : 0;
+      }));
       markDots();
       renderAgenda();
     })
@@ -475,9 +516,11 @@ function renderAgenda(){
     }
     const title = (ev.summary || '(ไม่มีหัวข้อ)').replace(/</g,'&lt;');
     const loc = ev.location ? `<div class="event-loc">📍 ${ev.location.replace(/</g,'&lt;')}</div>` : '';
-    return `<div class="event-item" onclick="openEventModal('${ev.id}')">
+    const calBadge = (ev._calId !== primaryCalendarId && calendarList.length > 1)
+      ? `<div class="event-loc">🗂️ ${(ev._calName||'').replace(/</g,'&lt;')}</div>` : '';
+    return `<div class="event-item" onclick="openEventModal('${ev.id}','${ev._calId}')">
       <div class="event-time">${time}</div>
-      <div class="event-body"><div class="event-title">${title}</div>${loc}</div>
+      <div class="event-body"><div class="event-title">${title}</div>${loc}${calBadge}</div>
     </div>`;
   }).join('');
 }
@@ -486,8 +529,9 @@ function renderAgenda(){
 function toggleAllDay(){
   document.getElementById('timeFields').style.display = document.getElementById('evAllDay').checked ? 'none' : 'block';
 }
-function openEventModal(eventId){
+function openEventModal(eventId, calId){
   editingEventId = eventId || null;
+  editingCalendarId = null;
   document.getElementById('evTitle').value = '';
   document.getElementById('evLocation').value = '';
   document.getElementById('evDesc').value = '';
@@ -496,15 +540,19 @@ function openEventModal(eventId){
   document.getElementById('evStart').value = '09:00';
   document.getElementById('evEnd').value = '10:00';
   document.getElementById('deleteRow').style.display = 'none';
+  document.getElementById('evCalendar').disabled = false;
   toggleAllDay();
 
   if (eventId) {
-    const ev = (eventsByDate[selectedDate]||[]).find(x=>x.id===eventId);
+    const ev = (eventsByDate[selectedDate]||[]).find(x=>x.id===eventId && x._calId===calId);
     if (ev) {
+      editingCalendarId = ev._calId;
       document.getElementById('eventModalTitle').textContent = 'แก้ไขนัดหมาย';
       document.getElementById('evTitle').value = ev.summary || '';
       document.getElementById('evLocation').value = ev.location || '';
       document.getElementById('evDesc').value = ev.description || '';
+      document.getElementById('evCalendar').value = ev._calId;
+      document.getElementById('evCalendar').disabled = true;
       if (ev.start.date) {
         document.getElementById('evAllDay').checked = true;
         document.getElementById('evDate').value = ev.start.date;
@@ -520,6 +568,7 @@ function openEventModal(eventId){
     }
   } else {
     document.getElementById('eventModalTitle').textContent = 'เพิ่มนัดหมาย';
+    document.getElementById('evCalendar').value = primaryCalendarId;
   }
   document.getElementById('eventModalBg').classList.add('open');
 }
@@ -562,9 +611,10 @@ function saveEvent(){
 
   ensureToken(() => {
     const isEdit = !!editingEventId;
+    const targetCal = isEdit ? editingCalendarId : (document.getElementById('evCalendar').value || primaryCalendarId);
     const url = isEdit
-      ? `https://www.googleapis.com/calendar/v3/calendars/primary/events/${editingEventId}`
-      : `https://www.googleapis.com/calendar/v3/calendars/primary/events`;
+      ? `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(targetCal)}/events/${editingEventId}`
+      : `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(targetCal)}/events`;
     fetch(url, {
       method: isEdit ? 'PATCH' : 'POST',
       headers: { Authorization:`Bearer ${accessToken}`, 'Content-Type':'application/json' },
@@ -588,7 +638,7 @@ function deleteEventConfirm(){
   if (!editingEventId) return;
   if (!confirm('ต้องการลบนัดหมายนี้หรือไม่?')) return;
   ensureToken(() => {
-    fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events/${editingEventId}`, {
+    fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(editingCalendarId)}/events/${editingEventId}`, {
       method:'DELETE',
       headers:{ Authorization:`Bearer ${accessToken}` }
     })
