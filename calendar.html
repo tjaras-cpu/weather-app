@@ -266,6 +266,8 @@ input:checked + .slider::before { transform:translateX(22px); }
 /* ============ State ============ */
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly';
 const LS_CLIENT_ID = 'gcal_client_id';
+const LS_TOKEN = 'gcal_access_token';
+const LS_TOKEN_EXPIRY = 'gcal_token_expiry';
 const THAI_MONTHS = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const THAI_WD = ['อา','จ','อ','พ','พฤ','ศ','ส'];
 
@@ -314,6 +316,18 @@ function init(){
     return;
   }
   setupTokenClient(savedClientId);
+
+  const savedToken = localStorage.getItem(LS_TOKEN);
+  const savedExpiry = Number(localStorage.getItem(LS_TOKEN_EXPIRY) || 0);
+  if (savedToken && Date.now() < savedExpiry) {
+    accessToken = savedToken;
+    tokenExpiry = savedExpiry;
+    document.getElementById('mainScreen').style.display = 'block';
+    document.getElementById('fabBtn').style.display = 'flex';
+    document.getElementById('signedInBox').style.display = 'block';
+    renderMonth();
+    return;
+  }
   document.getElementById('signinScreen').style.display = 'block';
 }
 function setupTokenClient(clientId){
@@ -342,6 +356,8 @@ function onTokenResponse(resp){
   }
   accessToken = resp.access_token;
   tokenExpiry = Date.now() + (resp.expires_in*1000) - 60000;
+  localStorage.setItem(LS_TOKEN, accessToken);
+  localStorage.setItem(LS_TOKEN_EXPIRY, String(tokenExpiry));
   document.getElementById('signinScreen').style.display = 'none';
   document.getElementById('mainScreen').style.display = 'block';
   document.getElementById('fabBtn').style.display = 'flex';
@@ -365,6 +381,8 @@ function signOut(){
   tokenExpiry = 0;
   calendarList = [];
   eventsByDate = {};
+  localStorage.removeItem(LS_TOKEN);
+  localStorage.removeItem(LS_TOKEN_EXPIRY);
   document.getElementById('mainScreen').style.display = 'none';
   document.getElementById('fabBtn').style.display = 'none';
   document.getElementById('signinScreen').style.display = 'block';
